@@ -221,3 +221,15 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# données et fichiers lourds : jamais dans Git
+data/*
+!data/.gitkeep
+*.pt
+*.pth
+checkpoints/
+# secrets
+kaggle.json
+.env
+# notebooks
+.ipynb_checkpoints/

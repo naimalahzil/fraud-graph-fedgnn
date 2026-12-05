@@ -97,12 +97,13 @@ def class_weight(p):
     return float((ytr == 0).sum() / max((ytr == 1).sum(), 1))
 
 
-def run_gnn(p, graphs, kind, L, feats, seed, dev, epochs=150, h=128, lr=1e-3):
+def run_gnn(p, graphs, kind, L, feats, seed, dev, epochs=150, h=128, lr=1e-3,
+            dropout=0.3, residual=False):
     """Entraine un GNN et evalue : seuil choisi sur la val, metriques sur le test.
     graphs[feats] = (g_train, g_val, g_full) deja sur `dev`."""
     g_tr, g_va, g_full = graphs[feats]
     set_seed(seed)
-    model = Net(g_tr["x"].shape[1], h=h, L=L, kind=kind)
+    model = Net(g_tr["x"].shape[1], h=h, L=L, kind=kind, p=dropout, residual=residual)
     t0 = time.time()
     model, info = fit(model, g_tr, g_va, class_weight(p), epochs=epochs, lr=lr)
     secs = time.time() - t0
@@ -110,7 +111,8 @@ def run_gnn(p, graphs, kind, L, feats, seed, dev, epochs=150, h=128, lr=1e-3):
     y = g_full["y"].cpu().numpy()
     mv, mt = g_full["val"].cpu().numpy(), g_full["test"].cpu().numpy()
     thr = best_threshold(y[mv], prob[mv])
-    res = dict(kind=kind, L=L, feats=feats, seed=seed, val_prauc=info["best_val_prauc"],
+    res = dict(kind=kind, L=L, feats=feats, dropout=dropout, residual=residual, seed=seed,
+               val_prauc=info["best_val_prauc"],
                epochs=info["epochs"], time_s=round(secs, 1),
                n_params=sum(q.numel() for q in model.parameters()),
                **{f"test_{k}": v for k, v in scores(y[mt], prob[mt], thr).items()})

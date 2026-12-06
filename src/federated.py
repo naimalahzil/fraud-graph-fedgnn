@@ -164,3 +164,14 @@ def run_local_only(p, graphs, cfg, mode, K, seed, dev, alpha=0.5, epochs=150, tr
                          seed=seed, client=k, **evaluate(model, g_full)))
     del clients
     return rows
+
+
+def union_graph(clients):
+    """Reunit les sous-graphes des clients en un seul graphe (union disjointe).
+    Entrainer un modele CENTRALISE dessus isole l'effet de la perte d'aretes
+    de celui de la federation (diagnostic)."""
+    xs, eis, ys, trs, off = [], [], [], [], 0
+    for c in clients:
+        xs.append(c["x"]); eis.append(c["ei"] + off); ys.append(c["y"]); trs.append(c["train"])
+        off += c["x"].shape[0]
+    return dict(x=torch.cat(xs), ei=torch.cat(eis, 1), y=torch.cat(ys), train=torch.cat(trs))

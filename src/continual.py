@@ -48,7 +48,7 @@ def make_period_data(p, periods, cols, dev):
     """periods : liste de dict(name, train=(a,b), val=(a,b), test=(a,b))."""
     out = []
     for per in periods:
-        out.append(dict(name=per["name"], train_steps=steps_of(per["train"]),
+        out.append(dict(name=per["name"], train_steps=steps_of(per["train"]), val_steps=steps_of(per["val"]),
                         g_train=T.to_t(subset_steps(p, steps_of(per["train"]), cols), dev),
                         g_val=T.to_t(subset_steps(p, steps_of(per["val"]), cols), dev),
                         g_test=T.to_t(subset_steps(p, steps_of(per["test"]), cols), dev)))
@@ -150,11 +150,14 @@ def run_sequence(p, PD, cfg, cols, method, seed, dev, lam=0.0, replay_frac=0.2, 
     t0 = time.time()
     for i, per in enumerate(PD):
         ewc = None
+        g_va = per["g_val"]
         if method == "joint":
             set_seed(seed * 1000 + i)
             model = new_model(cfg, d)
             steps = sorted(set(s for q in PD[: i + 1] for s in q["train_steps"]))
             g_tr = T.to_t(subset_steps(p, steps, cols), dev)
+            vsteps = sorted(set(s for q in PD[: i + 1] for s in q["val_steps"]))
+            g_va = T.to_t(subset_steps(p, vsteps, cols), dev)     # validation sur TOUTES les periodes vues
         elif method == "replay" and i > 0:
             rng = np.random.default_rng(seed * 100 + i)
             pool = sorted(set(s for q in PD[:i] for s in q["train_steps"]))
@@ -165,7 +168,7 @@ def run_sequence(p, PD, cfg, cols, method, seed, dev, lam=0.0, replay_frac=0.2, 
             g_tr = per["g_train"]
         if method == "ewc" and fisher is not None:
             ewc = dict(lam=lam, fisher=fisher, star=star)
-        model = fit_period(model, g_tr, per["g_val"], epochs=epochs, lr=lr, patience=patience, ewc=ewc, adv=adv)
+        model = fit_period(model, g_tr, g_va, epochs=epochs, lr=lr, patience=patience, ewc=ewc, adv=adv)
         if method == "ewc":
             fnew = fisher_diag(model, per["g_train"], n=fisher_n, seed=seed)
             fisher = fnew if fisher is None else {k: fisher[k] + fnew[k] for k in fnew}   # Fisher cumulee
